@@ -27,10 +27,12 @@ import {
 import { symmetricDecrypt, symmetricEncrypt } from "@calcom/lib/crypto";
 import { defaultCookies } from "@calcom/lib/default-cookies";
 import { isENVDev } from "@calcom/lib/env";
+import getIP from "@calcom/lib/getIP";
+import { HttpError } from "@calcom/lib/http-error";
 import logger from "@calcom/lib/logger";
 import { randomString } from "@calcom/lib/random";
 import { safeStringify } from "@calcom/lib/safeStringify";
-import { hashEmail } from "@calcom/lib/server/PiiHasher";
+import { hashEmail, piiHasher } from "@calcom/lib/server/PiiHasher";
 import slugify from "@calcom/lib/slugify";
 import type { TrackingData } from "@calcom/lib/tracking";
 import prisma from "@calcom/prisma";
@@ -41,6 +43,7 @@ import type { UserProfile } from "@calcom/types/UserProfile";
 import { calendar_v3 } from "@googleapis/calendar";
 import { waitUntil } from "@vercel/functions";
 import { OAuth2Client } from "googleapis-common";
+import type { NextApiRequest } from "next";
 import type { Account, AuthOptions, Profile, Session, User } from "next-auth";
 import type { JWT } from "next-auth/jwt";
 import { encode } from "next-auth/jwt";
@@ -145,17 +148,39 @@ const checkIfUserShouldBelongToOrg = async (idP: IdentityProvider, email: string
 };
 
 /**
+ * Runs before the user lookup so unknown emails are throttled too, keyed separately on
+ * the client IP (password spraying) and the submitted email (guessing one account).
+ */
+async function checkLoginRateLimit(email: string, req?: Pick<NextApiRequest, "headers">) {
+  const identifiers = [`login:email:${hashEmail((email ?? "").trim().toLowerCase())}`];
+  if (req) identifiers.unshift(`login:ip:${piiHasher.hash(getIP(req))}`);
+  try {
+    for (const identifier of identifiers) {
+      await checkRateLimitAndThrowError({ identifier });
+    }
+  } catch (error) {
+    if (error instanceof HttpError && error.statusCode === 429) {
+      throw new Error(ErrorCode.RateLimitExceeded);
+    }
+    throw error;
+  }
+}
+
+/**
  * Authorize function for credentials provider
  * Extracted for testability
  */
 export async function authorizeCredentials(
-  credentials: Record<"email" | "password" | "totpCode" | "backupCode", string> | undefined
+  credentials: Record<"email" | "password" | "totpCode" | "backupCode", string> | undefined,
+  req?: Pick<NextApiRequest, "headers">
 ): Promise<User | null> {
   log.debug("CredentialsProvider:credentials:authorize", safeStringify({ credentials }));
   if (!credentials) {
     console.error(`For some reason credentials are missing`);
     throw new Error(ErrorCode.InternalServerError);
   }
+
+  await checkLoginRateLimit(credentials.email, req);
 
   const userRepo = new UserRepository(prisma);
   const user = await userRepo.findByEmailAndIncludeProfilesAndPassword({
@@ -170,10 +195,6 @@ export async function authorizeCredentials(
   if (user.locked) {
     throw new Error(ErrorCode.UserAccountLocked);
   }
-
-  await checkRateLimitAndThrowError({
-    identifier: hashEmail(user.email),
-  });
 
   // Users without a password must use their identity provider (Google/SAML) to login
   if (!user.password?.hash) {
@@ -297,7 +318,8 @@ export const CalComCredentialsProvider = CredentialsProvider({
     totpCode: { label: "Two-factor Code", type: "input", placeholder: "Code from authenticator app" },
     backupCode: { label: "Backup Code", type: "input", placeholder: "Two-factor backup code" },
   },
-  authorize: authorizeCredentials,
+  authorize: (credentials, req) =>
+    authorizeCredentials(credentials, req.headers ? { headers: req.headers } : undefined),
 });
 
 const providers: Provider[] = [CalComCredentialsProvider];

@@ -1,3 +1,4 @@
+import process from "node:process";
 import { IdentityProvider, UserPermissionRole } from "@calcom/prisma/enums";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { ErrorCode } from "./ErrorCode";
@@ -38,6 +39,7 @@ vi.mock("@calcom/lib/checkRateLimitAndThrowError", () => ({
 
 vi.mock("@calcom/lib/server/PiiHasher", () => ({
   hashEmail: vi.fn((email: string) => `hashed_${email}`),
+  piiHasher: { hash: vi.fn((value: string) => `hashed_${value}`) },
 }));
 
 vi.mock("@calcom/lib/totp", () => ({
@@ -329,6 +331,40 @@ describe("CredentialsProvider authorize", () => {
           totpCode: "123456",
         } as any)
       ).rejects.toThrow(ErrorCode.IncorrectEmailPassword);
+    });
+  });
+
+  describe("Rate limiting", () => {
+    const req = { headers: { "x-forwarded-for": "203.0.113.7" } };
+
+    it("checks the client IP and submitted email before looking up the user", async () => {
+      const { checkRateLimitAndThrowError } = await import("@calcom/lib/checkRateLimitAndThrowError");
+      mockFindByEmailAndIncludeProfilesAndPassword.mockResolvedValue(null);
+
+      await expect(
+        authorizeCredentials({ email: "Nobody@Example.invalid", password: "wrong" } as any, req)
+      ).rejects.toThrow(ErrorCode.IncorrectEmailPassword);
+
+      expect(vi.mocked(checkRateLimitAndThrowError).mock.calls).toEqual([
+        [{ identifier: "login:ip:hashed_203.0.113.7" }],
+        [{ identifier: "login:email:hashed_nobody@example.invalid" }],
+      ]);
+      expect(vi.mocked(checkRateLimitAndThrowError).mock.invocationCallOrder[0]).toBeLessThan(
+        mockFindByEmailAndIncludeProfilesAndPassword.mock.invocationCallOrder[0]
+      );
+    });
+
+    it("rejects with rate-limit-exceeded without looking up the user once the limit is hit", async () => {
+      const { checkRateLimitAndThrowError } = await import("@calcom/lib/checkRateLimitAndThrowError");
+      const { HttpError } = await import("@calcom/lib/http-error");
+      vi.mocked(checkRateLimitAndThrowError).mockRejectedValueOnce(
+        new HttpError({ statusCode: 429, message: "Rate limit exceeded" })
+      );
+
+      await expect(
+        authorizeCredentials({ email: "nobody@example.invalid", password: "wrong" } as any, req)
+      ).rejects.toThrow(ErrorCode.RateLimitExceeded);
+      expect(mockFindByEmailAndIncludeProfilesAndPassword).not.toHaveBeenCalled();
     });
   });
 
