@@ -1,5 +1,5 @@
 import type { NextApiRequest } from "next";
-import { describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import getIP, { parseIpFromHeaders } from "./getIP";
 
 function buildRequest(headers: Record<string, string>): Request {
@@ -25,100 +25,66 @@ describe("parseIpFromHeaders", () => {
 });
 
 describe("getIP", () => {
-  describe("with Web Request", () => {
-    it("returns cf-connecting-ip when present", () => {
-      const req = buildRequest({ "cf-connecting-ip": "1.1.1.1" });
-      expect(getIP(req)).toBe("1.1.1.1");
-    });
+  const spoofed = {
+    "cf-connecting-ip": "1.1.1.1",
+    "true-client-ip": "2.2.2.2",
+    "x-forwarded-for": "3.3.3.3",
+    "x-real-ip": "4.4.4.4",
+  };
 
-    it("prefers cf-connecting-ip over other headers", () => {
-      const req = buildRequest({
-        "cf-connecting-ip": "1.1.1.1",
-        "true-client-ip": "2.2.2.2",
-        "x-forwarded-for": "3.3.3.3",
-        "x-real-ip": "4.4.4.4",
+  afterEach(() => {
+    vi.unstubAllEnvs();
+  });
+
+  describe.each([
+    ["Web Request", buildRequest],
+    ["NextApiRequest", buildNextApiRequest],
+  ])("with %s", (_name, build) => {
+    describe("without TRUST_CLOUDFLARE_IP_HEADERS", () => {
+      it("ignores client-supplied cf-connecting-ip and true-client-ip", () => {
+        expect(getIP(build(spoofed))).toBe("3.3.3.3");
       });
-      expect(getIP(req)).toBe("1.1.1.1");
-    });
 
-    it("falls back to true-client-ip when cf-connecting-ip is absent", () => {
-      const req = buildRequest({
-        "true-client-ip": "2.2.2.2",
-        "x-forwarded-for": "3.3.3.3",
-        "x-real-ip": "4.4.4.4",
+      it("does not let cf-connecting-ip or true-client-ip alone set the IP", () => {
+        expect(getIP(build({ "cf-connecting-ip": "1.1.1.1" }))).toBe("127.0.0.1");
+        expect(getIP(build({ "true-client-ip": "2.2.2.2" }))).toBe("127.0.0.1");
       });
-      expect(getIP(req)).toBe("2.2.2.2");
-    });
 
-    it("falls back to x-forwarded-for when cf and true-client headers are absent", () => {
-      const req = buildRequest({
-        "x-forwarded-for": "3.3.3.3, 10.0.0.1",
-        "x-real-ip": "4.4.4.4",
+      it("uses the first IP of x-forwarded-for", () => {
+        expect(getIP(build({ "x-forwarded-for": "3.3.3.3, 10.0.0.1", "x-real-ip": "4.4.4.4" }))).toBe(
+          "3.3.3.3"
+        );
       });
-      expect(getIP(req)).toBe("3.3.3.3");
+
+      it("falls back to x-real-ip", () => {
+        expect(getIP(build({ "x-real-ip": "4.4.4.4" }))).toBe("4.4.4.4");
+      });
+
+      it("returns 127.0.0.1 when no IP headers are present", () => {
+        expect(getIP(build({}))).toBe("127.0.0.1");
+      });
     });
 
-    it("falls back to x-real-ip as last resort", () => {
-      const req = buildRequest({ "x-real-ip": "4.4.4.4" });
-      expect(getIP(req)).toBe("4.4.4.4");
-    });
+    describe("with TRUST_CLOUDFLARE_IP_HEADERS=1", () => {
+      beforeEach(() => {
+        vi.stubEnv("TRUST_CLOUDFLARE_IP_HEADERS", "1");
+      });
 
-    it("returns 127.0.0.1 when no IP headers are present", () => {
-      const req = buildRequest({});
-      expect(getIP(req)).toBe("127.0.0.1");
-    });
+      it("prefers cf-connecting-ip over other headers", () => {
+        expect(getIP(build(spoofed))).toBe("1.1.1.1");
+      });
 
-    it("extracts first IP from comma-separated x-forwarded-for", () => {
-      const req = buildRequest({ "x-forwarded-for": "9.9.9.9, 10.0.0.1, 172.16.0.1" });
-      expect(getIP(req)).toBe("9.9.9.9");
+      it("falls back to true-client-ip when cf-connecting-ip is absent", () => {
+        expect(getIP(build({ "true-client-ip": "2.2.2.2", "x-forwarded-for": "3.3.3.3" }))).toBe("2.2.2.2");
+      });
+
+      it("falls back to x-forwarded-for when Cloudflare headers are absent", () => {
+        expect(getIP(build({ "x-forwarded-for": "3.3.3.3", "x-real-ip": "4.4.4.4" }))).toBe("3.3.3.3");
+      });
     });
   });
 
-  describe("with NextApiRequest", () => {
-    it("returns cf-connecting-ip when present", () => {
-      const req = buildNextApiRequest({ "cf-connecting-ip": "1.1.1.1" });
-      expect(getIP(req)).toBe("1.1.1.1");
-    });
-
-    it("prefers cf-connecting-ip over other headers", () => {
-      const req = buildNextApiRequest({
-        "cf-connecting-ip": "1.1.1.1",
-        "true-client-ip": "2.2.2.2",
-        "x-forwarded-for": "3.3.3.3",
-        "x-real-ip": "4.4.4.4",
-      });
-      expect(getIP(req)).toBe("1.1.1.1");
-    });
-
-    it("falls back to true-client-ip when cf-connecting-ip is absent", () => {
-      const req = buildNextApiRequest({
-        "true-client-ip": "2.2.2.2",
-        "x-real-ip": "4.4.4.4",
-      });
-      expect(getIP(req)).toBe("2.2.2.2");
-    });
-
-    it("falls back to x-forwarded-for when cf and true-client headers are absent", () => {
-      const req = buildNextApiRequest({
-        "x-forwarded-for": "3.3.3.3, 10.0.0.1",
-        "x-real-ip": "4.4.4.4",
-      });
-      expect(getIP(req)).toBe("3.3.3.3");
-    });
-
-    it("falls back to x-real-ip as last resort", () => {
-      const req = buildNextApiRequest({ "x-real-ip": "4.4.4.4" });
-      expect(getIP(req)).toBe("4.4.4.4");
-    });
-
-    it("returns 127.0.0.1 when no IP headers are present", () => {
-      const req = buildNextApiRequest({});
-      expect(getIP(req)).toBe("127.0.0.1");
-    });
-
-    it("handles array header values (NextApiRequest)", () => {
-      const req = buildNextApiRequest({ "x-forwarded-for": ["5.5.5.5", "6.6.6.6"] });
-      expect(getIP(req)).toBe("5.5.5.5");
-    });
+  it("handles array header values (NextApiRequest)", () => {
+    expect(getIP(buildNextApiRequest({ "x-forwarded-for": ["5.5.5.5", "6.6.6.6"] }))).toBe("5.5.5.5");
   });
 });

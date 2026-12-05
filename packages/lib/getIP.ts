@@ -7,20 +7,24 @@ export function parseIpFromHeaders(value: string | string[]) {
   return Array.isArray(value) ? value[0] : value.split(",")[0];
 }
 
+const CLOUDFLARE_IP_HEADERS = ["cf-connecting-ip", "true-client-ip"] as const;
+const PROXY_IP_HEADERS = ["x-forwarded-for", "x-real-ip"] as const;
+
 /**
  * Tries to extract IP address from a request.
  *
- * Header priority (CF → Vercel setup):
- *  1. cf-connecting-ip  – set by Cloudflare with the real client IP
- *  2. true-client-ip    – set by Cloudflare (Enterprise / Managed Transforms)
- *  3. x-forwarded-for   – first IP is the real client; survives the CF → Vercel hop
- *  4. x-real-ip         – set by Vercel to the *connecting* IP (CF edge IP when
- *                         behind Cloudflare, so least reliable)
+ * `x-forwarded-for` and `x-real-ip` are overwritten by Vercel with the connecting IP, so clients
+ * cannot forge them. Cloudflare's `cf-connecting-ip` and `true-client-ip` are only trustworthy when
+ * Cloudflare actually sits in front of the app; otherwise they pass through from the client and would
+ * let anyone pick a fresh IP per request. Set `TRUST_CLOUDFLARE_IP_HEADERS=1` only behind Cloudflare.
  *
- * @see https://github.com/vercel/examples/blob/main/edge-functions/ip-blocking/lib/get-ip.ts
+ * @see https://vercel.com/docs/headers/request-headers#x-forwarded-for
  **/
 export default function getIP(request: Request | Pick<NextApiRequest, "headers">) {
-  const headers: readonly string[] = ["cf-connecting-ip", "true-client-ip", "x-forwarded-for", "x-real-ip"];
+  const headers =
+    process.env.TRUST_CLOUDFLARE_IP_HEADERS === "1"
+      ? [...CLOUDFLARE_IP_HEADERS, ...PROXY_IP_HEADERS]
+      : PROXY_IP_HEADERS;
 
   for (const header of headers) {
     const value = request instanceof Request ? request.headers.get(header) : request.headers[header];
