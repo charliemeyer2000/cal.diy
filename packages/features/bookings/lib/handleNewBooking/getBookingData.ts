@@ -49,30 +49,34 @@ const getBookableLocationValues = (eventLocations: LocationObject[]) => {
   return values;
 };
 
-const getLocationFromResponse = (
+/**
+ * The location response to store for the booking, or undefined when it has none to keep.
+ * The stored response is also what the booking page, emails and webhooks see, so it must match the resolved location.
+ */
+const getValidatedLocationResponse = (
   location: { value?: string; optionValue?: string } | undefined,
   eventLocations: LocationObject[],
   isReschedule: boolean
 ) => {
   const locationType = location?.value;
-  if (!locationType) return "";
+  if (!locationType) return undefined;
 
   if (!getBookableLocationValues(eventLocations).has(locationType)) {
     // A reschedule pre-fills the original booking's location, which the organizer may have since removed.
     // Fall back to the event type's current location instead of blocking the reschedule.
-    if (isReschedule) return "";
+    if (isReschedule) return undefined;
     throw new HttpError({ statusCode: 400, message: "Location is not available for this event type" });
   }
 
   // Only locations that ask the attendee for input (address, phone, free text) take the attendee's optionValue.
   // Every other location resolves to what the organizer configured.
-  if (!isAttendeeInputRequired(locationType)) return locationType;
+  if (!isAttendeeInputRequired(locationType)) return { value: locationType, optionValue: "" };
 
-  const optionValue = location.optionValue;
-  if (optionValue && SCRIPT_CAPABLE_URL_SCHEME.test(optionValue)) {
+  const optionValue = location.optionValue ?? "";
+  if (SCRIPT_CAPABLE_URL_SCHEME.test(optionValue)) {
     throw new HttpError({ statusCode: 400, message: "Invalid location" });
   }
-  return optionValue || locationType;
+  return { value: locationType, optionValue };
 };
 
 // Define the function with underscore prefix
@@ -120,7 +124,13 @@ const _getBookingData = async <T extends z.ZodType>({
   if (!parsedBody.responses) {
     throw new Error("`responses` must not be nullish");
   }
-  const responses = parsedBody.responses;
+  const { location: submittedLocation, ...otherResponses } = parsedBody.responses;
+  const location = getValidatedLocationResponse(
+    submittedLocation,
+    eventType.locations,
+    !!parsedBody.rescheduleUid
+  );
+  const responses = location ? { ...otherResponses, location } : otherResponses;
 
   const { userFieldsResponses: calEventUserFieldsResponses, responses: calEventResponses } =
     getCalEventResponses({
@@ -128,19 +138,15 @@ const _getBookingData = async <T extends z.ZodType>({
       responses,
       seatsEnabled: !!eventType.seatsPerTimeSlot,
     });
-  const locationValue = getLocationFromResponse(
-    responses.location,
-    eventType.locations,
-    !!parsedBody.rescheduleUid
-  );
 
   return {
     ...parsedBody,
+    responses,
     name: responses.name,
     email: responses.email,
     attendeePhoneNumber: responses.attendeePhoneNumber,
     guests: responses.guests ? responses.guests : [],
-    location: locationValue,
+    location: location ? location.optionValue || location.value : "",
     smsReminderNumber: responses.smsReminderNumber,
     notes: responses.notes || "",
     calEventUserFieldsResponses,

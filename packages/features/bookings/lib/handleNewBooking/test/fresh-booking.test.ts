@@ -1715,7 +1715,7 @@ describe("handleNewBooking", () => {
     });
 
     describe("Location validation against the event type's configured locations", () => {
-      const createScenarioWithLocations = async (locations: { type: string }[]) => {
+      const createScenarioWithLocations = async (locations: { type: string; link?: string }[]) => {
         const organizer = getOrganizer({
           name: "Organizer",
           email: "organizer@example.com",
@@ -1756,6 +1756,30 @@ describe("handleNewBooking", () => {
             "Location is not available for this event type"
           );
           expect(await prismaMock.booking.findMany()).toHaveLength(0);
+        },
+        timeout
+      );
+
+      test(
+        "should store the organizer's link, not the booker's optionValue, in the booking and its responses",
+        async () => {
+          const organizerLink = "https://organizer.example/meeting";
+          await createScenarioWithLocations([{ type: "link", link: organizerLink }]);
+
+          const createdBooking = await bookWithLocation({
+            value: "link",
+            optionValue: "javascript:window.__calXssProbe=(window.__calXssProbe||0)+1",
+          });
+
+          const booking = await prismaMock.booking.findUnique({
+            // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
+            where: { uid: createdBooking.uid! },
+          });
+          expect(booking?.location).toBe(organizerLink);
+          expect(booking?.responses).toEqual(
+            expect.objectContaining({ location: { value: "link", optionValue: "" } })
+          );
+          expect(JSON.stringify(booking)).not.toContain("__calXssProbe");
         },
         timeout
       );

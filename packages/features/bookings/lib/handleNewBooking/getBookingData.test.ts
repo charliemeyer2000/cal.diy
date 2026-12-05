@@ -2,6 +2,7 @@ import { describe, it, expect, vi, beforeEach } from "vitest";
 import { z } from "zod";
 
 import { OrganizerDefaultConferencingAppType } from "@calcom/app-store/locations";
+import { getCalEventResponses } from "@calcom/features/bookings/lib/getCalEventResponses";
 
 import { getBookingData } from "./getBookingData";
 import type { getEventTypeResponse } from "./getEventTypesFromDB";
@@ -104,6 +105,7 @@ describe("getBookingData", () => {
       });
 
       expect(result.location).toBe("");
+      expect(result.responses).not.toHaveProperty("location");
     });
 
     it("ignores optionValue for a configured location that takes no attendee input", async () => {
@@ -117,6 +119,14 @@ describe("getBookingData", () => {
       });
 
       expect(result.location).toBe("integrations:google:meet");
+      expect(result.responses.location).toEqual({ value: "integrations:google:meet", optionValue: "" });
+      expect(getCalEventResponses).toHaveBeenCalledWith(
+        expect.objectContaining({
+          responses: expect.objectContaining({
+            location: { value: "integrations:google:meet", optionValue: "" },
+          }),
+        })
+      );
     });
 
     it("ignores optionValue for an organizer-configured link and keeps the type", async () => {
@@ -127,6 +137,7 @@ describe("getBookingData", () => {
       });
 
       expect(result.location).toBe("link");
+      expect(result.responses.location).toEqual({ value: "link", optionValue: "" });
     });
 
     it("accepts the label the booker sends for one of several organizer-configured links", async () => {
@@ -167,6 +178,7 @@ describe("getBookingData", () => {
       });
 
       expect(result.location).toBe("Coffee shop on Main St");
+      expect(result.responses.location).toEqual({ value: "somewhereElse", optionValue: "Coffee shop on Main St" });
     });
 
     it.each([
@@ -202,6 +214,7 @@ describe("getBookingData", () => {
         });
 
         expect(result.location).toBe("");
+        expect(result.responses).not.toHaveProperty("location");
       });
 
       it("keeps a location the event type still offers", async () => {

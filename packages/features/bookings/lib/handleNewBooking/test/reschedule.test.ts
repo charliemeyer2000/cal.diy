@@ -368,6 +368,11 @@ describe("handleNewBooking", () => {
             status: BookingStatus.ACCEPTED,
             location: organizerLink,
           });
+          const rescheduledBooking = await prismaMock.booking.findUnique({
+            // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
+            where: { uid: createdBooking.uid! },
+          });
+          expect(rescheduledBooking?.responses).not.toHaveProperty("location");
         },
         timeout
       );
