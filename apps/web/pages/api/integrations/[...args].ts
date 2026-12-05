@@ -66,6 +66,8 @@ const handler = async (req: NextApiRequest, res: NextApiResponse) => {
     const handlerKey = deriveAppDictKeyFromType(appName, handlerMap);
     const handlers = await handlerMap[handlerKey as keyof typeof handlerMap];
     if (!handlers) throw new HttpError({ statusCode: 404, message: `No handlers found for ${handlerKey}` });
+    const app = await prisma.app.findUnique({ where: { dirName: handlerKey }, select: { enabled: true } });
+    if (!app?.enabled) throw new HttpError({ statusCode: 404, message: `App not found` });
     const handler = handlers[apiEndpoint as keyof typeof handlers] as AppHandler;
     if (typeof handler === "undefined")
       throw new HttpError({ statusCode: 404, message: `API handler not found` });
@@ -77,7 +79,8 @@ const handler = async (req: NextApiRequest, res: NextApiResponse) => {
       const redirectUrl = handler.redirect?.url ?? undefined;
       res.json({ url: redirectUrl, newTab: handler.redirect?.newTab });
     }
-    if (!res.writableEnded) res.status(200);
+    // Handlers that set a status without sending a body would otherwise leave the request hanging
+    if (!res.writableEnded) res.end();
     return;
   } catch (error) {
     console.error(error);
