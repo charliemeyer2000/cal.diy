@@ -1,41 +1,57 @@
+import { WEBAPP_URL } from "@calcom/lib/constants";
 import type { NextApiRequest, NextApiResponse } from "next";
 
-import { WEBAPP_URL } from "@calcom/lib/constants";
+const BOOKING_PATH_REGEX = /^[A-Za-z0-9._~%+-]+(?:\/[A-Za-z0-9._~%+-]+)*\/?$/;
+
+type EmbedTarget = { origin: string; calLink: string } | { error: string };
+
+function resolveEmbedTarget(url: string): EmbedTarget {
+  let parsedUrl: URL;
+  try {
+    parsedUrl = new URL(url, WEBAPP_URL);
+  } catch {
+    return { error: "Invalid URL format" };
+  }
+
+  let origin = WEBAPP_URL;
+  if (/^https?:\/\//i.test(url)) {
+    const hostname = parsedUrl.hostname.toLowerCase();
+    if (hostname !== "cal.com" && !hostname.endsWith(".cal.com")) {
+      return { error: "URL must be for cal.com or a subdomain of cal.com" };
+    }
+    origin = parsedUrl.origin;
+  } else if (parsedUrl.origin !== new URL(WEBAPP_URL).origin) {
+    return { error: "URL must be a relative booking path" };
+  }
+
+  const bookingPath = parsedUrl.pathname.substring(1);
+  if (!BOOKING_PATH_REGEX.test(bookingPath)) {
+    return { error: "URL must point to a booking page" };
+  }
+
+  return { origin, calLink: bookingPath + parsedUrl.search };
+}
+
+// JSON alone is not safe inside <script>: "</script>" ends the element and U+2028/U+2029 break older JS parsers.
+function toInlineScriptString(value: string): string {
+  return JSON.stringify(value)
+    .replace(/</g, "\\u003c")
+    .replace(/>/g, "\\u003e")
+    .replace(/\u2028/g, "\\u2028")
+    .replace(/\u2029/g, "\\u2029");
+}
 
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
   if (req.method === "POST") {
-    // Set Content-Type header to text/html
-    res.setHeader("Content-Type", "text/html");
-
-    const url = req.query.url as string;
+    const { url } = req.query;
 
     if (!url) return res.status(400).json({ message: "Missing URL in query parameters" });
+    if (typeof url !== "string") return res.status(400).json({ message: "Expected a single URL" });
+
+    const target = resolveEmbedTarget(url);
+    if ("error" in target) return res.status(400).json({ message: target.error });
 
     res.setHeader("Content-Type", "text/html");
-
-    let origin = WEBAPP_URL;
-    let calLink = url;
-
-    if (/^https?:\/\//i.test(url)) {
-      try {
-        const parsedUrl = new URL(url);
-        const hostname = parsedUrl.hostname.toLowerCase();
-        
-        if (hostname === "cal.com" || hostname.endsWith(".cal.com")) {
-          origin = parsedUrl.origin;
-          calLink = parsedUrl.pathname + parsedUrl.search;
-          if (calLink.startsWith("/")) {
-            calLink = calLink.substring(1);
-          }
-        } else {
-          return res.status(400).json({ message: "URL must be for cal.com or a subdomain of cal.com" });
-        }
-      } catch {
-        return res.status(400).json({ message: "Invalid URL format" });
-      }
-    } else {
-      calLink = url.replace(`${WEBAPP_URL}/`, "");
-    }
 
     // Generate HTML with embedded Cal component
     const htmlResponse = `
@@ -80,11 +96,11 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
                 };
             })(window, "https://app.cal.com/embed/embed.js", "init");
 
-            Cal("init", { origin: "${origin}" });
+            Cal("init", { origin: ${toInlineScriptString(target.origin)} });
 
             Cal("inline", {
               elementOrSelector: "#my-cal-inline",
-              calLink: "${calLink}",
+              calLink: ${toInlineScriptString(target.calLink)},
               config: {
                 theme: "light",
               },
