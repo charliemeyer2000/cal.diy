@@ -19,7 +19,7 @@ export function parseIpFromHeaders(value: string | string[]) {
  *
  * @see https://github.com/vercel/examples/blob/main/edge-functions/ip-blocking/lib/get-ip.ts
  **/
-export default function getIP(request: Request | NextApiRequest) {
+export default function getIP(request: Request | Pick<NextApiRequest, "headers">) {
   const headers: readonly string[] = ["cf-connecting-ip", "true-client-ip", "x-forwarded-for", "x-real-ip"];
 
   for (const header of headers) {

@@ -20,7 +20,7 @@ describe("checkRateLimitAndThrowError", () => {
   it("should throw an error if rate limit is exceeded", async () => {
     process.env.UNKEY_ROOT_KEY = "unkey_mock";
 
-    vi.mocked(rateLimiter).mockReturnValue(() => {
+    vi.mocked(rateLimiter).mockReturnValue(async () => {
       return {
         limit: 10,
         remaining: -1,
@@ -37,7 +37,7 @@ describe("checkRateLimitAndThrowError", () => {
 
   it("should not throw an error if rate limit is not exceeded", async () => {
     process.env.UNKEY_ROOT_KEY = "unkey_mock";
-    vi.mocked(rateLimiter).mockReturnValue(() => {
+    vi.mocked(rateLimiter).mockReturnValue(async () => {
       return {
         limit: 10,
         remaining: 5,
@@ -53,7 +53,7 @@ describe("checkRateLimitAndThrowError", () => {
   });
   it("should notthrow even if upstash is not enabled", async () => {
     // returned value when upstash env vars are not set
-    vi.mocked(rateLimiter).mockReturnValue(() => {
+    vi.mocked(rateLimiter).mockReturnValue(async () => {
       return {
         success: true,
         limit: 10,
@@ -68,7 +68,7 @@ describe("checkRateLimitAndThrowError", () => {
     await expect(checkRateLimitAndThrowError({ rateLimitingType, identifier })).resolves.not.toThrow();
   });
   it("should not return negative wait time when reset is in the past", async () => {
-    vi.mocked(rateLimiter).mockReturnValue(() => {
+    vi.mocked(rateLimiter).mockReturnValue(async () => {
       return {
         limit: 10,
         remaining: -1,

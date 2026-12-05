@@ -135,6 +135,7 @@ export default function Login({
     [ErrorCode.IncorrectTwoFactorCode]: `${t("incorrect_2fa_code")} ${t("please_try_again")}`,
     [ErrorCode.InternalServerError]: `${t("something_went_wrong")} ${t("please_try_again_and_contact_us")}`,
     [ErrorCode.ThirdPartyIdentityProviderEnabled]: t("account_created_with_identity_provider"),
+    [ErrorCode.RateLimitExceeded]: `${t("rate_limit_exceeded")}. ${t("please_try_again")}`,
   };
 
   let callbackUrl = searchParams?.get("callbackUrl") || "";
