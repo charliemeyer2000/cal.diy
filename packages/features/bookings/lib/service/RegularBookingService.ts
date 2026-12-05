@@ -660,6 +660,15 @@ async function handler(
     ? await getOriginalRescheduledBooking(rescheduleUid, !!eventType.seatsPerTimeSlot)
     : null;
 
+  // The booking request carries a caller-supplied eventTypeId, so a reschedule must not be used to move
+  // the booking into another event type and sidestep that event type's own policies.
+  if (originalRescheduledBooking && originalRescheduledBooking.eventTypeId !== eventType.id) {
+    throw new HttpError({
+      statusCode: 400,
+      message: "Rescheduling a booking into a different event type is not allowed",
+    });
+  }
+
   const paymentAppData = getPaymentAppData({
     ...eventType,
     metadata: eventTypeMetaDataSchemaWithTypedApps.parse(eventType.metadata),

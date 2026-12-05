@@ -289,6 +289,88 @@ describe("handleNewBooking", () => {
       );
 
       test(
+        `should reject rescheduling a booking into a different event type
+          1. Should throw and not create a booking for the other event type
+          2. Should leave the original booking untouched
+    `,
+        async () => {
+          const handleNewBooking = getNewBookingHandler();
+          const booker = getBooker({
+            email: "booker@example.com",
+            name: "Booker",
+          });
+
+          const organizer = getOrganizer({
+            name: "Organizer",
+            email: "organizer@example.com",
+            id: 101,
+            schedules: [TestData.schedules.IstWorkHours],
+          });
+
+          const { dateString: plus1DateString } = getDate({ dateIncrement: 1 });
+          const uidOfBookingToBeRescheduled = "n5Wv3eHgconAED2j4gcVhP";
+          await createBookingScenario(
+            getScenarioData({
+              eventTypes: [
+                {
+                  id: 1,
+                  slotInterval: 30,
+                  length: 30,
+                  users: [{ id: 101 }],
+                },
+                {
+                  id: 2,
+                  slug: "secret",
+                  hidden: true,
+                  slotInterval: 15,
+                  length: 15,
+                  users: [{ id: 101 }],
+                },
+              ],
+              bookings: [
+                {
+                  uid: uidOfBookingToBeRescheduled,
+                  eventTypeId: 1,
+                  userId: 101,
+                  status: BookingStatus.ACCEPTED,
+                  startTime: `${plus1DateString}T05:00:00.000Z`,
+                  endTime: `${plus1DateString}T05:30:00.000Z`,
+                },
+              ],
+              organizer,
+            })
+          );
+
+          const mockBookingData = getMockRequestDataForBooking({
+            data: {
+              eventTypeId: 2,
+              rescheduleUid: uidOfBookingToBeRescheduled,
+              start: `${plus1DateString}T04:00:00.000Z`,
+              end: `${plus1DateString}T04:15:00.000Z`,
+              responses: {
+                email: booker.email,
+                name: booker.name,
+                location: { optionValue: "", value: BookingLocations.CalVideo },
+              },
+            },
+          });
+
+          await expect(handleNewBooking({ bookingData: mockBookingData })).rejects.toThrow(
+            "Rescheduling a booking into a different event type is not allowed"
+          );
+
+          await expectBookingToBeInDatabase({
+            uid: uidOfBookingToBeRescheduled,
+            status: BookingStatus.ACCEPTED,
+            eventTypeId: 1,
+          });
+          const bookingsForOtherEventType = await prismaMock.booking.findMany({ where: { eventTypeId: 2 } });
+          expect(bookingsForOtherEventType).toHaveLength(0);
+        },
+        timeout
+      );
+
+      test(
         `should reschedule a booking successfully and update the event in the same externalCalendarId as was used in the booking earlier.
           1. Should cancel the existing booking
           2. Should create a new booking in the database
