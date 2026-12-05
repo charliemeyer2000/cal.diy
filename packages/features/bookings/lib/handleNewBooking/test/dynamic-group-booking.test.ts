@@ -407,5 +407,94 @@ describe("handleNewBooking", () => {
         timeout
       );
     });
+
+    test(
+      `should allow rescheduling a dynamic group booking`,
+      async () => {
+        const handleNewBooking = getNewBookingHandler();
+        const booker = getBooker({
+          email: "booker@example.com",
+          name: "Booker",
+        });
+
+        const groupUser1 = getOrganizer({
+          name: "group-user-1",
+          username: "group-user-1",
+          email: "group-user-1@example.com",
+          id: 101,
+          schedules: [TestData.schedules.IstWorkHours],
+          credentials: [],
+          selectedCalendars: [],
+        });
+
+        const groupUser2 = getOrganizer({
+          name: "group-user-2",
+          username: "group-user-2",
+          email: "group-user-2@example.com",
+          id: 102,
+          schedules: [TestData.schedules.IstWorkHours],
+          credentials: [],
+          selectedCalendars: [],
+        });
+
+        const { dateString: plus1DateString } = getDate({ dateIncrement: 1 });
+
+        await createBookingScenario(
+          getScenarioData({
+            eventTypes: [],
+            users: [groupUser1, groupUser2],
+          })
+        );
+
+        const dynamicGroupBookingData = {
+          eventTypeId: 0,
+          eventTypeSlug: "group-user-1+group-user-2",
+          user: "group-user-1+group-user-2",
+          responses: {
+            email: booker.email,
+            name: booker.name,
+            location: { optionValue: "", value: "New York" },
+          },
+        };
+
+        const originalBooking = await handleNewBooking({
+          bookingData: getMockRequestDataForDynamicGroupBooking({
+            data: {
+              ...dynamicGroupBookingData,
+              start: `${plus1DateString}T05:00:00.000Z`,
+              end: `${plus1DateString}T05:30:00.000Z`,
+            },
+          }),
+        });
+
+        const rescheduledBooking = await handleNewBooking({
+          bookingData: getMockRequestDataForDynamicGroupBooking({
+            data: {
+              ...dynamicGroupBookingData,
+              rescheduleUid: originalBooking.uid,
+              start: `${plus1DateString}T06:00:00.000Z`,
+              end: `${plus1DateString}T06:30:00.000Z`,
+            },
+          }),
+        });
+
+        expect(rescheduledBooking.startTime?.toISOString()).toBe(`${plus1DateString}T06:00:00.000Z`);
+        await expectBookingToBeInDatabase({
+          // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
+          uid: originalBooking.uid!,
+          status: BookingStatus.CANCELLED,
+          rescheduled: true,
+        });
+        await expectBookingToBeInDatabase({
+          // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
+          uid: rescheduledBooking.uid!,
+          eventTypeId: null,
+          status: BookingStatus.ACCEPTED,
+          // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
+          fromReschedule: originalBooking.uid!,
+        });
+      },
+      timeout
+    );
   });
 });
