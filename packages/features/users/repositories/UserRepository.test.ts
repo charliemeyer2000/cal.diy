@@ -2,6 +2,7 @@ import prismock from "@calcom/testing/lib/__mocks__/prisma";
 import { UserRepository } from "@calcom/features/users/repositories/UserRepository";
 import { CreationSource } from "@calcom/prisma/enums";
 import { beforeEach, describe, expect, test, vi } from "vitest";
+
 vi.mock("@calcom/app-store/delegationCredential", () => ({
   enrichHostsWithDelegationCredentials: vi.fn(),
   getUsersCredentialsIncludeServiceAccountKey: vi.fn(),
@@ -109,6 +110,31 @@ describe("UserRepository", () => {
           username,
         })
       );
+    });
+  });
+
+  describe("adminFindById", () => {
+    test("does not return account-security fields", async () => {
+      const created = await prismock.user.create({
+        data: {
+          username: "admin",
+          email: "admin@example.com",
+          twoFactorEnabled: true,
+          twoFactorSecret: "encrypted-secret",
+          backupCodes: "encrypted-backup-codes",
+          metadata: { internal: true },
+        },
+      });
+
+      const user = await new UserRepository(prismock).adminFindById(created.id);
+
+      expect(user).toEqual(
+        expect.objectContaining({ id: created.id, username: "admin", email: "admin@example.com" })
+      );
+      expect(user).not.toHaveProperty("twoFactorSecret");
+      expect(user).not.toHaveProperty("backupCodes");
+      expect(user).not.toHaveProperty("twoFactorEnabled");
+      expect(user).not.toHaveProperty("metadata");
     });
   });
 });
@@ -257,7 +283,6 @@ describe("listUsers", () => {
     });
 
     const { users, total } = await new UserRepository(prismock).listUsers({
-
       searchTerm: "nonexistent-term-xyz",
       cursor: null,
       limit: 10,

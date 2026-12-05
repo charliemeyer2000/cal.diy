@@ -1082,6 +1082,24 @@ export class UserRepository {
       where: {
         id: userId,
       },
+      select: {
+        id: true,
+        name: true,
+        email: true,
+        username: true,
+        bio: true,
+        timeZone: true,
+        weekStart: true,
+        theme: true,
+        defaultScheduleId: true,
+        locale: true,
+        timeFormat: true,
+        allowDynamicBooking: true,
+        identityProvider: true,
+        role: true,
+        avatarUrl: true,
+        createdDate: true,
+      },
     });
   }
 

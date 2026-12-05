@@ -1,14 +1,16 @@
 import SettingsHeader from "@calcom/features/settings/appDir/SettingsHeader";
 import { UserRepository } from "@calcom/features/users/repositories/UserRepository";
 import { prisma } from "@calcom/prisma";
+import { UsersEditView } from "@calcom/web/modules/users/views/users-edit-view";
+import { requireAdminSession } from "@lib/requireAdminSession";
 import type { Params } from "app/_types";
 import { _generateMetadata, getTranslate } from "app/_utils";
 import { z } from "zod";
-import { UsersEditView } from "~/users/views/users-edit-view";
 
 const userIdSchema = z.object({ id: z.coerce.number() });
 
 export const generateMetadata = async ({ params }: { params: Params }) => {
+  await requireAdminSession();
   const input = userIdSchema.safeParse(await params);
   if (!input.success) {
     return await _generateMetadata(
@@ -33,6 +35,7 @@ export const generateMetadata = async ({ params }: { params: Params }) => {
 };
 
 const Page = async ({ params }: { params: Params }) => {
+  await requireAdminSession();
   const input = userIdSchema.safeParse(await params);
 
   if (!input.success) throw new Error("Invalid access");
