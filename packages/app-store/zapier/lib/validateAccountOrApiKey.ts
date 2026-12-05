@@ -2,9 +2,10 @@ import isAuthorized from "@calcom/features/auth/lib/oAuthAuthorization";
 import { HttpError } from "@calcom/lib/http-error";
 import type { NextApiRequest } from "next";
 import { findValidApiKey } from "../../_utils/findValidApiKey";
+import { getApiKeyFromQuery } from "../../_utils/getApiKeyFromQuery";
 
 export async function validateAccountOrApiKey(req: NextApiRequest, requiredScopes: string[] = []) {
-  const apiKey = req.query.apiKey as string;
+  const apiKey = getApiKeyFromQuery(req.query);
 
   if (!apiKey) {
     const token = req.headers.authorization?.split(" ")[1] || "";

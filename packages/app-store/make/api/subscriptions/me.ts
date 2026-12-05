@@ -1,9 +1,10 @@
 import prisma from "@calcom/prisma";
 import type { NextApiRequest, NextApiResponse } from "next";
 import { findValidApiKey } from "../../../_utils/findValidApiKey";
+import { getApiKeyFromQuery } from "../../../_utils/getApiKeyFromQuery";
 
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
-  const apiKey = req.query.apiKey as string;
+  const apiKey = getApiKeyFromQuery(req.query);
 
   if (!apiKey) {
     return res.status(401).json({ message: "No API key provided" });
