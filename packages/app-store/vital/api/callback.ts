@@ -11,10 +11,14 @@ import getInstalledAppPath from "../../_utils/getInstalledAppPath";
  * @param res
  */
 export default async function handler(req: NextApiRequest, res: NextApiResponse) {
+  const userId = req.session?.user?.id;
+  if (!userId) {
+    return res.status(401).json({ message: "You must be logged in to do this" });
+  }
   try {
     const userWithMetadata = await prisma.user.findFirst({
       where: {
-        id: req?.session?.user.id,
+        id: userId,
       },
       select: {
         id: true,
@@ -24,7 +28,7 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
 
     await prisma.user.update({
       where: {
-        id: req?.session?.user.id,
+        id: userId,
       },
       data: {
         metadata: {
@@ -38,6 +42,6 @@ export default async function handler(req: NextApiRequest, res: NextApiResponse)
     });
     return res.redirect(getInstalledAppPath({ variant: "other", slug: "vital-automation" }));
   } catch (e) {
-    return res.status(500);
+    return res.status(500).json({ message: "Failed to connect Vital" });
   }
 }

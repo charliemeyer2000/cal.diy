@@ -54,10 +54,10 @@ function validate(handler: (req: NextApiRequest, res: NextApiResponse) => Promis
         if (error instanceof ZodError && error?.name === "ZodError") {
           return res.status(400).json(error?.issues);
         }
-        return res.status(402);
+        return res.status(402).json({ message: "Invalid request body" });
       }
     } else {
-      return res.status(405);
+      return res.status(405).json({ message: "Method not allowed" });
     }
     await handler(req, res);
   };
