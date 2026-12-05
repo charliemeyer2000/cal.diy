@@ -51,12 +51,16 @@ const getBookableLocationValues = (eventLocations: LocationObject[]) => {
 
 const getLocationFromResponse = (
   location: { value?: string; optionValue?: string } | undefined,
-  eventLocations: LocationObject[]
+  eventLocations: LocationObject[],
+  isReschedule: boolean
 ) => {
   const locationType = location?.value;
   if (!locationType) return "";
 
   if (!getBookableLocationValues(eventLocations).has(locationType)) {
+    // A reschedule pre-fills the original booking's location, which the organizer may have since removed.
+    // Fall back to the event type's current location instead of blocking the reschedule.
+    if (isReschedule) return "";
     throw new HttpError({ statusCode: 400, message: "Location is not available for this event type" });
   }
 
@@ -124,7 +128,11 @@ const _getBookingData = async <T extends z.ZodType>({
       responses,
       seatsEnabled: !!eventType.seatsPerTimeSlot,
     });
-  const locationValue = getLocationFromResponse(responses.location, eventType.locations);
+  const locationValue = getLocationFromResponse(
+    responses.location,
+    eventType.locations,
+    !!parsedBody.rescheduleUid
+  );
 
   return {
     ...parsedBody,

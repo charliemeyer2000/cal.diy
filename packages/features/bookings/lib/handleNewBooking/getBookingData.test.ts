@@ -42,6 +42,7 @@ const createMockSchema = () => {
     timeZone: z.string(),
     language: z.string(),
     metadata: z.record(z.string()),
+    rescheduleUid: z.string().optional(),
     responses: z.object({
       name: z.string(),
       email: z.string(),
@@ -181,6 +182,47 @@ describe("getBookingData", () => {
           schema: createMockSchema(),
         })
       ).rejects.toMatchObject({ statusCode: 400 });
+    });
+    describe("on reschedule", () => {
+      const buildRescheduleReqBody = (location: { value: string; optionValue?: string }) => ({
+        ...buildReqBody(location),
+        rescheduleUid: "original-booking-uid",
+      });
+
+      it.each([
+        { value: "integrations:daily", optionValue: "" },
+        { value: "attendeeInPerson", optionValue: "Old office address" },
+        { value: "link", optionValue: "https://example.com/probe-meeting" },
+        { value: "notAConfiguredLocation", optionValue: "Attacker controlled fallback text" },
+      ])("drops a location the event type no longer offers ($value) so the configured one is used", async (location) => {
+        const result = await getBookingData({
+          reqBody: buildRescheduleReqBody(location),
+          eventType: googleMeetOnlyEventType(),
+          schema: createMockSchema(),
+        });
+
+        expect(result.location).toBe("");
+      });
+
+      it("keeps a location the event type still offers", async () => {
+        const result = await getBookingData({
+          reqBody: buildRescheduleReqBody({ value: "somewhereElse", optionValue: "Coffee shop on Main St" }),
+          eventType: createMockEventType({ locations: [{ type: "somewhereElse" }] }),
+          schema: createMockSchema(),
+        });
+
+        expect(result.location).toBe("Coffee shop on Main St");
+      });
+
+      it("still rejects attendee input with a script-capable URL scheme", async () => {
+        await expect(
+          getBookingData({
+            reqBody: buildRescheduleReqBody({ value: "somewhereElse", optionValue: "javascript:alert(1)" }),
+            eventType: createMockEventType({ locations: [{ type: "somewhereElse" }] }),
+            schema: createMockSchema(),
+          })
+        ).rejects.toMatchObject({ statusCode: 400 });
+      });
     });
   });
 
