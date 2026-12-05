@@ -1,7 +1,15 @@
-import { OrganizerDefaultConferencingAppType } from "@calcom/app-store/locations";
+import type { LocationObject } from "@calcom/app-store/locations";
+import {
+  getEventLocationType,
+  getOrganizerInputLocationTypes,
+  isAttendeeInputRequired,
+  locationKeyToString,
+  OrganizerDefaultConferencingAppType,
+} from "@calcom/app-store/locations";
 import dayjs from "@calcom/dayjs";
 import { getCalEventResponses } from "@calcom/features/bookings/lib/getCalEventResponses";
 import { ErrorCode } from "@calcom/lib/errorCodes";
+import { HttpError } from "@calcom/lib/http-error";
 import { withReporting } from "@calcom/lib/sentryWrapper";
 import type { EventTypeCustomInput } from "@calcom/prisma/client";
 import type z from "zod";
@@ -11,6 +19,57 @@ import type { getEventTypeResponse } from "./getEventTypesFromDB";
 import { handleCustomInputs } from "./handleCustomInputs";
 
 type ReqBodyWithEnd = TgetBookingDataSchema & { end: string };
+
+const SCRIPT_CAPABLE_URL_SCHEME = /^[\s\u0000-\u001f]*(javascript|data|vbscript):/i;
+
+/**
+ * The location values the booker can offer for this event type. Mirrors the options built in BookingFields.tsx:
+ * each configured location's type, or its label when several locations share an organizer-input type.
+ * With no configured location the organizer's default conferencing app is used.
+ */
+const getBookableLocationValues = (eventLocations: LocationObject[]) => {
+  if (eventLocations.length === 0) return new Set([OrganizerDefaultConferencingAppType]);
+
+  const organizerInputTypes: string[] = getOrganizerInputLocationTypes();
+  const typeCounts = new Map<string, number>();
+  eventLocations.forEach(({ type }) => typeCounts.set(type, (typeCounts.get(type) ?? 0) + 1));
+
+  const values = new Set<string>();
+  eventLocations.forEach((location) => {
+    const eventLocationType = getEventLocationType(location.type);
+    if (!eventLocationType) return;
+    values.add(location.type);
+    if (organizerInputTypes.includes(location.type) && (typeCounts.get(location.type) ?? 0) > 1) {
+      const label =
+        location.customLabel ||
+        (location.type.startsWith("integrations:") ? eventLocationType.label : locationKeyToString(location));
+      if (label) values.add(label);
+    }
+  });
+  return values;
+};
+
+const getLocationFromResponse = (
+  location: { value?: string; optionValue?: string } | undefined,
+  eventLocations: LocationObject[]
+) => {
+  const locationType = location?.value;
+  if (!locationType) return "";
+
+  if (!getBookableLocationValues(eventLocations).has(locationType)) {
+    throw new HttpError({ statusCode: 400, message: "Location is not available for this event type" });
+  }
+
+  // Only locations that ask the attendee for input (address, phone, free text) take the attendee's optionValue.
+  // Every other location resolves to what the organizer configured.
+  if (!isAttendeeInputRequired(locationType)) return locationType;
+
+  const optionValue = location.optionValue;
+  if (optionValue && SCRIPT_CAPABLE_URL_SCHEME.test(optionValue)) {
+    throw new HttpError({ statusCode: 400, message: "Invalid location" });
+  }
+  return optionValue || locationType;
+};
 
 // Define the function with underscore prefix
 const _getBookingData = async <T extends z.ZodType>({
@@ -65,16 +124,7 @@ const _getBookingData = async <T extends z.ZodType>({
       responses,
       seatsEnabled: !!eventType.seatsPerTimeSlot,
     });
-  // Extract location value, but ignore optionValue when location is organizer's default app
-  let locationValue = "";
-  if (responses.location) {
-    const locationType = responses.location.value;
-    if (locationType === OrganizerDefaultConferencingAppType) {
-      locationValue = locationType;
-    } else {
-      locationValue = responses.location.optionValue || locationType || "";
-    }
-  }
+  const locationValue = getLocationFromResponse(responses.location, eventType.locations);
 
   return {
     ...parsedBody,

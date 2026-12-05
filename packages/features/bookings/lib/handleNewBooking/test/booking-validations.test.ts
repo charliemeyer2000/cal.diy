@@ -118,7 +118,7 @@ describe("Booking Validation Specifications", () => {
           responses: {
             email: booker.email,
             name: booker.name,
-            location: { optionValue: "", value: "New York" },
+            location: { optionValue: "New York", value: "attendeeInPerson" },
           },
         },
       });
@@ -196,7 +196,7 @@ describe("Booking Validation Specifications", () => {
           responses: {
             email: booker.email,
             name: booker.name,
-            location: { optionValue: "", value: "New York" },
+            location: { optionValue: "New York", value: "attendeeInPerson" },
           },
         },
       });
@@ -278,7 +278,7 @@ describe("Booking Validation Specifications", () => {
           responses: {
             email: booker.email,
             name: booker.name,
-            location: { optionValue: "", value: "New York" },
+            location: { optionValue: "New York", value: "attendeeInPerson" },
           },
         },
       });
@@ -385,7 +385,7 @@ describe("Booking Validation Specifications", () => {
           responses: {
             email: booker.email,
             name: booker.name,
-            location: { optionValue: "", value: "New York" },
+            location: { optionValue: "New York", value: "attendeeInPerson" },
           },
         },
       });
@@ -499,7 +499,7 @@ describe("Booking Validation Specifications", () => {
           responses: {
             email: bookerA.email,
             name: bookerA.name,
-            location: { optionValue: "", value: "New York" },
+            location: { optionValue: "New York", value: "attendeeInPerson" },
           },
         },
       });
@@ -581,7 +581,7 @@ describe("Booking Validation Specifications", () => {
           responses: {
             email: booker.email,
             name: booker.name,
-            location: { optionValue: "", value: "New York" },
+            location: { optionValue: "New York", value: "attendeeInPerson" },
           },
         },
       });
@@ -650,7 +650,7 @@ describe("Booking Validation Specifications", () => {
           responses: {
             email: booker.email,
             name: booker.name,
-            location: { optionValue: "", value: "New York" },
+            location: { optionValue: "New York", value: "attendeeInPerson" },
           },
         },
       });
@@ -729,7 +729,7 @@ describe("Booking Validation Specifications", () => {
           responses: {
             email: booker.email,
             name: booker.name,
-            location: { optionValue: "", value: "New York" },
+            location: { optionValue: "New York", value: "attendeeInPerson" },
           },
           verificationCode: "valid-code-123",
         },
@@ -806,7 +806,7 @@ describe("Booking Validation Specifications", () => {
           responses: {
             email: booker.email,
             name: booker.name,
-            location: { optionValue: "", value: "New York" },
+            location: { optionValue: "New York", value: "attendeeInPerson" },
           },
         },
       });
@@ -883,7 +883,7 @@ describe("Booking Validation Specifications", () => {
           responses: {
             email: booker.email,
             name: booker.name,
-            location: { optionValue: "", value: "New York" },
+            location: { optionValue: "New York", value: "attendeeInPerson" },
             guests: ["guest-with-verification@example.com", "regular-guest@example.com"],
           },
         },
@@ -975,7 +975,7 @@ describe("Booking Validation Specifications", () => {
           responses: {
             email: booker.email,
             name: booker.name,
-            location: { optionValue: "", value: "New York" },
+            location: { optionValue: "New York", value: "attendeeInPerson" },
             guests: ["secondary@example.com", "regular-guest@example.com"],
           },
         },
@@ -1058,7 +1058,7 @@ describe("Booking Validation Specifications", () => {
           responses: {
             email: booker.email,
             name: booker.name,
-            location: { optionValue: "", value: "New York" },
+            location: { optionValue: "New York", value: "attendeeInPerson" },
           },
         },
       });
@@ -1147,7 +1147,7 @@ describe("Booking Validation Specifications", () => {
           responses: {
             email: booker.email,
             name: booker.name,
-            location: { optionValue: "", value: "New York" },
+            location: { optionValue: "New York", value: "attendeeInPerson" },
             guests: [
               "guest1-verify@example.com",
               "guest2-no-verify@example.com",
@@ -1244,7 +1244,7 @@ describe("Booking Validation Specifications", () => {
           responses: {
             email: booker.email,
             name: booker.name,
-            location: { optionValue: "", value: "New York" },
+            location: { optionValue: "New York", value: "attendeeInPerson" },
           },
           verificationCode: "invalid-code",
         },

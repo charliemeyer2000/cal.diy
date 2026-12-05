@@ -644,7 +644,7 @@ describe("handleNewBooking", () => {
               responses: {
                 email: booker.email,
                 name: booker.name,
-                location: { optionValue: "", value: "New York" },
+                location: { optionValue: "New York", value: "attendeeInPerson" },
               },
             },
           });
@@ -1227,6 +1227,7 @@ describe("handleNewBooking", () => {
             eventTypes: [
               {
                 id: 1,
+                locations: [],
                 slotInterval: 30,
                 length: 30,
                 users: [
@@ -1406,6 +1407,7 @@ describe("handleNewBooking", () => {
             eventTypes: [
               {
                 id: 1,
+                locations: [],
                 slotInterval: 30,
                 length: 30,
                 users: [
@@ -1492,6 +1494,7 @@ describe("handleNewBooking", () => {
               eventTypes: [
                 {
                   id: 1,
+                  locations: [{ type: BookingLocations.ZoomVideo }],
                   slotInterval: 30,
                   length: 30,
                   users: [
@@ -1581,6 +1584,7 @@ describe("handleNewBooking", () => {
               eventTypes: [
                 {
                   id: 1,
+                  locations: [{ type: BookingLocations.ZoomVideo }],
                   slotInterval: 30,
                   length: 30,
                   users: [
@@ -1694,7 +1698,7 @@ describe("handleNewBooking", () => {
               responses: {
                 email: booker.email,
                 name: booker.name,
-                location: { optionValue: "", value: "New York" },
+                location: { optionValue: "New York", value: "attendeeInPerson" },
               },
             },
           });
@@ -1705,6 +1709,66 @@ describe("handleNewBooking", () => {
                 bookingData: mockedBookingData,
               })
           ).rejects.toThrowError("Invalid event length");
+        },
+        timeout
+      );
+    });
+
+    describe("Location validation against the event type's configured locations", () => {
+      const createScenarioWithLocations = async (locations: { type: string }[]) => {
+        const organizer = getOrganizer({
+          name: "Organizer",
+          email: "organizer@example.com",
+          id: 101,
+          schedules: [TestData.schedules.IstWorkHours],
+        });
+
+        await createBookingScenario(
+          getScenarioData({
+            eventTypes: [{ id: 1, slotInterval: 30, length: 30, locations, users: [{ id: 101 }] }],
+            organizer,
+          })
+        );
+      };
+
+      const bookWithLocation = (location: { value: string; optionValue: string }) =>
+        getNewBookingHandler()({
+          bookingData: getMockRequestDataForBooking({
+            data: {
+              eventTypeId: 1,
+              responses: { email: "booker@example.com", name: "Booker", location },
+            },
+          }),
+        });
+
+      test.each([
+        { value: "link", optionValue: "https://example.com/probe-meeting" },
+        { value: "link", optionValue: "javascript:window.__calXssProbe=(window.__calXssProbe||0)+1" },
+        { value: "attendeeInPerson", optionValue: "Attacker controlled text" },
+        { value: "somewhereElse", optionValue: "Attacker controlled text" },
+        { value: "notAConfiguredLocation", optionValue: "Attacker controlled fallback text" },
+      ])(
+        "should reject a booking with unconfigured location $value and not persist it",
+        async (location) => {
+          await createScenarioWithLocations([{ type: BookingLocations.GoogleMeet }]);
+
+          await expect(bookWithLocation(location)).rejects.toThrowError(
+            "Location is not available for this event type"
+          );
+          expect(await prismaMock.booking.findMany()).toHaveLength(0);
+        },
+        timeout
+      );
+
+      test(
+        "should reject a script URL entered for a configured attendee location and not persist it",
+        async () => {
+          await createScenarioWithLocations([{ type: "somewhereElse" }]);
+
+          await expect(
+            bookWithLocation({ value: "somewhereElse", optionValue: "javascript:alert(1)" })
+          ).rejects.toThrowError("Invalid location");
+          expect(await prismaMock.booking.findMany()).toHaveLength(0);
         },
         timeout
       );
@@ -1935,7 +1999,7 @@ describe("handleNewBooking", () => {
                 responses: {
                   email: booker.email,
                   name: booker.name,
-                  location: { optionValue: "", value: "New York" },
+                  location: { optionValue: "New York", value: "attendeeInPerson" },
                 },
               },
             });
@@ -2020,7 +2084,7 @@ describe("handleNewBooking", () => {
                 responses: {
                   email: booker.email,
                   name: booker.name,
-                  location: { optionValue: "", value: "New York" },
+                  location: { optionValue: "New York", value: "attendeeInPerson" },
                 },
               },
             });
@@ -2099,7 +2163,7 @@ describe("handleNewBooking", () => {
                 responses: {
                   email: booker.email,
                   name: booker.name,
-                  location: { optionValue: "", value: "New York" },
+                  location: { optionValue: "New York", value: "attendeeInPerson" },
                 },
               },
             });
@@ -2184,7 +2248,7 @@ describe("handleNewBooking", () => {
                   responses: {
                     email: booker.email,
                     name: booker.name,
-                    location: { optionValue: "", value: "New York" },
+                    location: { optionValue: "New York", value: "attendeeInPerson" },
                   },
                 },
               });
@@ -2268,7 +2332,7 @@ describe("handleNewBooking", () => {
                   responses: {
                     email: booker.email,
                     name: booker.name,
-                    location: { optionValue: "", value: "New York" },
+                    location: { optionValue: "New York", value: "attendeeInPerson" },
                   },
                 },
               });
@@ -2872,6 +2936,10 @@ describe("handleNewBooking", () => {
           eventTypes: [
             {
               id: 1,
+              locations: [
+                { type: "inPerson", address: "New York" },
+                { type: "inPerson", address: "London" },
+              ],
               slotInterval: 30,
               length: 30,
               users: [
@@ -3443,7 +3511,7 @@ describe("handleNewBooking", () => {
               responses: {
                 email: booker.email,
                 name: booker.name,
-                location: { optionValue: "", value: "New York" },
+                location: { optionValue: "New York", value: "attendeeInPerson" },
               },
             },
           });
@@ -3522,7 +3590,7 @@ describe("handleNewBooking", () => {
           responses: {
             email: booker.email,
             name: booker.name,
-            location: { optionValue: "", value: "New York" },
+            location: { optionValue: "New York", value: "attendeeInPerson" },
           },
         },
       });
@@ -3580,7 +3648,7 @@ describe("handleNewBooking", () => {
           responses: {
             email: booker.email,
             name: booker.name,
-            location: { optionValue: "", value: "New York" },
+            location: { optionValue: "New York", value: "attendeeInPerson" },
           },
         },
       });
@@ -3643,7 +3711,7 @@ describe("handleNewBooking", () => {
           responses: {
             email: booker.email,
             name: booker.name,
-            location: { optionValue: "", value: "New York" },
+            location: { optionValue: "New York", value: "attendeeInPerson" },
           },
         },
       });
@@ -3699,7 +3767,7 @@ describe("handleNewBooking", () => {
           responses: {
             email: booker.email,
             name: booker.name,
-            location: { optionValue: "", value: "New York" },
+            location: { optionValue: "New York", value: "attendeeInPerson" },
           },
         },
       });
@@ -3760,7 +3828,7 @@ describe("handleNewBooking", () => {
           responses: {
             email: booker.email,
             name: booker.name,
-            location: { optionValue: "", value: "New York" },
+            location: { optionValue: "New York", value: "attendeeInPerson" },
           },
         },
       });
@@ -3821,7 +3889,7 @@ describe("handleNewBooking", () => {
           responses: {
             email: booker.email,
             name: booker.name,
-            location: { optionValue: "", value: "New York" },
+            location: { optionValue: "New York", value: "attendeeInPerson" },
           },
         },
       });

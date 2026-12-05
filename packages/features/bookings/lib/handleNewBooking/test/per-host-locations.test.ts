@@ -245,6 +245,7 @@ describe("Per-Host Locations - handleNewBooking", () => {
               schedulingType: SchedulingType.ROUND_ROBIN,
               length: 30,
               enablePerHostLocations: true,
+              locations: [{ type: "link", link: customLink }],
               users: [{ id: organizer.id }],
               hosts: [
                 {
@@ -292,12 +293,12 @@ describe("Per-Host Locations - handleNewBooking", () => {
       });
 
       expect(createdBooking).toBeDefined();
-      // Per-host location resolution was removed during EE cleanup, so the location type name is stored as-is
-      expect(createdBooking.location).toBe("link");
+      // Per-host location resolution was removed during EE cleanup, so the event-level location is used
+      expect(createdBooking.location).toBe(customLink);
 
       await expectBookingToBeInDatabase({
         uid: createdBooking.uid,
-        location: "link",
+        location: customLink,
       });
     });
 
@@ -333,6 +334,7 @@ describe("Per-Host Locations - handleNewBooking", () => {
               schedulingType: SchedulingType.ROUND_ROBIN,
               length: 30,
               enablePerHostLocations: true,
+              locations: [{ type: "inPerson", address: officeAddress }],
               users: [{ id: organizer.id }],
               hosts: [
                 {
@@ -380,12 +382,12 @@ describe("Per-Host Locations - handleNewBooking", () => {
       });
 
       expect(createdBooking).toBeDefined();
-      // Per-host location resolution was removed during EE cleanup, so the location type name is stored as-is
-      expect(createdBooking.location).toBe("inPerson");
+      // Per-host location resolution was removed during EE cleanup, so the event-level location is used
+      expect(createdBooking.location).toBe(officeAddress);
 
       await expectBookingToBeInDatabase({
         uid: createdBooking.uid,
-        location: "inPerson",
+        location: officeAddress,
       });
     });
 
