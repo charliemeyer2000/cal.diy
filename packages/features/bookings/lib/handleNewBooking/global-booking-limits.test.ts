@@ -169,7 +169,7 @@ describe(
             responses: {
               email: booker.email,
               name: booker.name,
-              location: { optionValue: "", value: "New York" },
+              location: { optionValue: "New York", value: "attendeeInPerson" },
             },
           },
         });
@@ -193,7 +193,7 @@ describe(
             responses: {
               email: booker.email,
               name: booker.name,
-              location: { optionValue: "", value: "New York" },
+              location: { optionValue: "New York", value: "attendeeInPerson" },
             },
           },
         });
@@ -256,7 +256,7 @@ describe(
             responses: {
               email: booker.email,
               name: booker.name,
-              location: { optionValue: "", value: "New York" },
+              location: { optionValue: "New York", value: "attendeeInPerson" },
             },
           },
         });
@@ -280,7 +280,7 @@ describe(
             responses: {
               email: booker.email,
               name: booker.name,
-              location: { optionValue: "", value: "New York" },
+              location: { optionValue: "New York", value: "attendeeInPerson" },
             },
           },
         });
@@ -388,7 +388,7 @@ describe(
             responses: {
               email: booker.email,
               name: booker.name,
-              location: { optionValue: "", value: "New York" },
+              location: { optionValue: "New York", value: "attendeeInPerson" },
             },
           },
         });
@@ -412,7 +412,7 @@ describe(
             responses: {
               email: booker.email,
               name: booker.name,
-              location: { optionValue: "", value: "New York" },
+              location: { optionValue: "New York", value: "attendeeInPerson" },
             },
           },
         });
@@ -512,7 +512,7 @@ describe(
             responses: {
               email: booker.email,
               name: booker.name,
-              location: { optionValue: "", value: "New York" },
+              location: { optionValue: "New York", value: "attendeeInPerson" },
             },
           },
         });
@@ -536,7 +536,7 @@ describe(
             responses: {
               email: booker.email,
               name: booker.name,
-              location: { optionValue: "", value: "New York" },
+              location: { optionValue: "New York", value: "attendeeInPerson" },
             },
           },
         });

@@ -506,6 +506,7 @@ export async function addEventTypes(eventTypes: InputEventType[], usersStore: In
     metadata: {},
     minimumBookingNotice: 0,
     offsetStart: 0,
+    locations: [{ type: "integrations:daily" }, { type: "attendeeInPerson" }],
   };
   const foundEvents: Record<number, boolean> = {};
   const eventTypesWithUsers = eventTypes.map((eventType) => {

@@ -288,6 +288,90 @@ describe("handleNewBooking", () => {
         timeout
       );
 
+      test.each([
+        { value: BookingLocations.CalVideo, optionValue: "" },
+        { value: "somewhereElse", optionValue: "https://attacker.example/meeting" },
+      ])(
+        "should reschedule onto the event type's current location when the submitted location $value is no longer offered",
+        async (location) => {
+          const handleNewBooking = getNewBookingHandler();
+          const booker = getBooker({
+            email: "booker@example.com",
+            name: "Booker",
+          });
+
+          const organizer = getOrganizer({
+            name: "Organizer",
+            email: "organizer@example.com",
+            id: 101,
+            schedules: [TestData.schedules.IstWorkHours],
+          });
+
+          const { dateString: plus1DateString } = getDate({ dateIncrement: 1 });
+          const uidOfBookingToBeRescheduled = "n5Wv3eHgconAED2j4gcVhP";
+          const organizerLink = "https://organizer.example/new-meeting";
+          await createBookingScenario(
+            getScenarioData({
+              eventTypes: [
+                {
+                  id: 1,
+                  slotInterval: 15,
+                  length: 15,
+                  // The original booking used Cal Video; the organizer has since replaced it with a link.
+                  locations: [{ type: "link", link: organizerLink }],
+                  users: [
+                    {
+                      id: 101,
+                    },
+                  ],
+                },
+              ],
+              bookings: [
+                {
+                  uid: uidOfBookingToBeRescheduled,
+                  eventTypeId: 1,
+                  status: BookingStatus.ACCEPTED,
+                  location: BookingLocations.CalVideo,
+                  startTime: `${plus1DateString}T05:00:00.000Z`,
+                  endTime: `${plus1DateString}T05:15:00.000Z`,
+                },
+              ],
+              organizer,
+            })
+          );
+
+          const mockBookingData = getMockRequestDataForBooking({
+            data: {
+              eventTypeId: 1,
+              rescheduleUid: uidOfBookingToBeRescheduled,
+              start: `${plus1DateString}T04:00:00.000Z`,
+              end: `${plus1DateString}T04:15:00.000Z`,
+              responses: {
+                email: booker.email,
+                name: booker.name,
+                location,
+              },
+            },
+          });
+
+          const createdBooking = await handleNewBooking({
+            bookingData: mockBookingData,
+          });
+
+          await expectBookingToBeInDatabase({
+            uid: uidOfBookingToBeRescheduled,
+            status: BookingStatus.CANCELLED,
+          });
+          await expectBookingToBeInDatabase({
+            // eslint-disable-next-line @typescript-eslint/no-non-null-assertion
+            uid: createdBooking.uid!,
+            status: BookingStatus.ACCEPTED,
+            location: organizerLink,
+          });
+        },
+        timeout
+      );
+
       test(
         `should reject rescheduling a booking into a different event type
           1. Should throw and not create a booking for the other event type
@@ -3424,7 +3508,7 @@ describe("handleNewBooking", () => {
             responses: {
               email: booker.email,
               name: booker.name,
-              location: { optionValue: "+15551234567", value: "+15551234567" },
+              location: { optionValue: "+14155552671", value: "phone" },
             },
           },
         });
@@ -3446,7 +3530,7 @@ describe("handleNewBooking", () => {
             eventTypeId: 1,
             // Only recurring event can have recurringEventId
             recurringEventId: null,
-            location: "+15551234567",
+            location: "+14155552671",
             status: BookingStatus.ACCEPTED,
             responses: expect.objectContaining({
               email: booker.email,
