@@ -1081,7 +1081,8 @@ export class UserRepository {
     return await this.prismaClient.user.findUniqueOrThrow({
       where: {
         id: userId,
-      },      select: {
+      },
+      select: {
         id: true,
         name: true,
         email: true,
