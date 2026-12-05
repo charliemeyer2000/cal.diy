@@ -662,7 +662,8 @@ async function handler(
 
   // The booking request carries a caller-supplied eventTypeId, so a reschedule must not be used to move
   // the booking into another event type and sidestep that event type's own policies.
-  if (originalRescheduledBooking && originalRescheduledBooking.eventTypeId !== eventType.id) {
+  // Dynamic group bookings are stored without an eventTypeId and resolve to the default event (id 0).
+  if (originalRescheduledBooking && (originalRescheduledBooking.eventTypeId ?? 0) !== eventType.id) {
     throw new HttpError({
       statusCode: 400,
       message: "Rescheduling a booking into a different event type is not allowed",
