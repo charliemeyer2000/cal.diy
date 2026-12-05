@@ -12,6 +12,7 @@ import prisma from "@calcom/prisma";
 import { customInputSchema } from "@calcom/prisma/zod-utils";
 import { meRouter } from "@calcom/trpc/server/routers/viewer/me/_router";
 import type { inferSSRProps } from "@lib/types/inferSSRProps";
+import { hideUnofferedAttendeeLocation } from "@calcom/web/modules/bookings/lib/hideUnofferedAttendeeLocation";
 import { createRouterCaller } from "app/_trpc/context";
 import type { GetServerSidePropsContext } from "next";
 import { z } from "zod";
@@ -257,7 +258,10 @@ export async function getServerSideProps(context: GetServerSidePropsContext) {
       eventType,
       recurringBookings: await getRecurringBookings(bookingInfo.recurringEventId),
       dynamicEventName: bookingInfo?.eventType?.eventName || "",
-      bookingInfo,
+      // Bookings without stored responses rebuild them from `location`, so there is no booker input to hide.
+      bookingInfo: bookingInfoRaw.responses
+        ? hideUnofferedAttendeeLocation(bookingInfo, eventType.locations)
+        : bookingInfo,
       previousBooking: sanitizedPreviousBooking,
       paymentStatus: payment,
       ...(tz && { tz }),
