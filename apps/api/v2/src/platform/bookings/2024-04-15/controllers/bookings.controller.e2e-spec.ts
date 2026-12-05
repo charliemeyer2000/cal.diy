@@ -418,71 +418,49 @@ describe("Bookings Endpoints 2024-04-15", () => {
         });
     });
 
-    it("should create recurring bookings", async () => {
-      const bookingEventTypeId = recEventTypeId;
-      const bookingTimeZone = "Europe/London";
-      const bookingLanguage = "en";
-      const bookingHashedLink = "";
-      const bookingMetadata = {
-        timeFormat: "12",
-        meetingType: "organizer-phone",
-      };
-      const bookingResponses = {
-        name: "tester",
-        email: "tester@example.com",
-        location: {
-          value: "link",
-          optionValue: "",
-        },
-        notes: "test",
-      };
+    const recurringBookingTimeZone = "Europe/London";
+    const recurringBookingMetadata = {
+      timeFormat: "12",
+      meetingType: "organizer-phone",
+    };
+    const recurringBookingResponses = {
+      name: "tester",
+      email: "tester@example.com",
+      location: {
+        value: "link",
+        optionValue: "",
+      },
+      notes: "test",
+    };
 
-      const body: CreateRecurringBookingInput_2024_04_15[] = [
-        {
-          start: "2040-06-21T09:30:00.000Z",
-          end: "2040-06-21T10:30:00.000Z",
-          eventTypeId: bookingEventTypeId,
-          timeZone: bookingTimeZone,
-          language: bookingLanguage,
-          metadata: bookingMetadata,
-          hashedLink: bookingHashedLink,
-          responses: bookingResponses,
-          recurringEventId: "test-recurring-event-id",
-        },
-        {
-          start: "2040-06-27T09:30:00.000Z",
-          end: "2040-06-27T10:30:00.000Z",
-          eventTypeId: bookingEventTypeId,
-          timeZone: bookingTimeZone,
-          language: bookingLanguage,
-          metadata: bookingMetadata,
-          hashedLink: bookingHashedLink,
-          responses: bookingResponses,
-          recurringEventId: "test-recurring-event-id-2",
-        },
-        {
-          start: "2040-06-04T09:30:00.000Z",
-          end: "2040-06-04T10:30:00.000Z",
-          eventTypeId: bookingEventTypeId,
-          timeZone: bookingTimeZone,
-          language: bookingLanguage,
-          metadata: bookingMetadata,
-          hashedLink: bookingHashedLink,
-          responses: bookingResponses,
-          recurringEventId: "test-recurring-event-id-3",
-        },
-        {
-          start: "2040-06-11T09:30:00.000Z",
-          end: "2040-06-11T10:30:00.000Z",
-          eventTypeId: bookingEventTypeId,
-          timeZone: bookingTimeZone,
-          language: bookingLanguage,
-          metadata: bookingMetadata,
-          hashedLink: bookingHashedLink,
-          responses: bookingResponses,
-          recurringEventId: "test-recurring-event-id-4",
-        },
-      ];
+    const buildRecurringBookingBody = ({
+      bookingEventTypeId,
+      startDates,
+      recurringEventIds,
+    }: {
+      bookingEventTypeId: number;
+      startDates: string[];
+      recurringEventIds: string[];
+    }): CreateRecurringBookingInput_2024_04_15[] =>
+      startDates.map((startDate, index) => ({
+        start: `${startDate}T09:30:00.000Z`,
+        end: `${startDate}T10:30:00.000Z`,
+        eventTypeId: bookingEventTypeId,
+        timeZone: recurringBookingTimeZone,
+        language: "en",
+        metadata: recurringBookingMetadata,
+        hashedLink: "",
+        responses: recurringBookingResponses,
+        recurringEventId: recurringEventIds[index],
+      }));
+
+    it("should create recurring bookings", async () => {
+      const recurringEventId = `test-recurring-event-id-${randomString()}`;
+      const body = buildRecurringBookingBody({
+        bookingEventTypeId: recEventTypeId,
+        startDates: ["2040-06-04", "2040-06-11", "2040-06-18", "2040-06-25"],
+        recurringEventIds: Array(4).fill(recurringEventId),
+      });
 
       return request(app.getHttpServer())
         .post("/v2/bookings/recurring")
@@ -491,19 +469,54 @@ describe("Bookings Endpoints 2024-04-15", () => {
         .then(async (response) => {
           const responseBody: ApiSuccessResponse<BookingResponse[]> = response.body;
           expect(responseBody.status).toEqual(SUCCESS_STATUS);
-          expect(responseBody.data).toBeDefined();
+          expect(responseBody.data).toHaveLength(4);
           responseBody.data.forEach((booking) => {
             expect(booking.userPrimaryEmail).toBeDefined();
             expect(booking.userPrimaryEmail).toEqual(userEmail);
             expect(booking.id).toBeDefined();
             expect(booking.uid).toBeDefined();
-            expect(booking.eventTypeId).toEqual(bookingEventTypeId);
-            expect(booking.user.timeZone).toEqual(bookingTimeZone);
-            expect(booking.metadata).toEqual(bookingMetadata);
-            expect(booking.responses).toEqual(bookingResponses);
+            expect(booking.eventTypeId).toEqual(recEventTypeId);
+            expect(booking.recurringEventId).toEqual(recurringEventId);
+            expect(booking.user.timeZone).toEqual(recurringBookingTimeZone);
+            expect(booking.metadata).toEqual(recurringBookingMetadata);
+            expect(booking.responses).toEqual(recurringBookingResponses);
             expect(booking.creationSource).toEqual("API_V2");
           });
         });
+    });
+
+    it("should not create recurring bookings for a non-recurring event type", async () => {
+      const recurringEventId = `non-recurring-event-id-${randomString()}`;
+      const body = buildRecurringBookingBody({
+        bookingEventTypeId: eventTypeId,
+        startDates: ["2040-07-02", "2040-07-09"],
+        recurringEventIds: Array(2).fill(recurringEventId),
+      });
+
+      const response = await request(app.getHttpServer())
+        .post("/v2/bookings/recurring")
+        .send(body)
+        .expect(400);
+
+      expect(response.body.error.message).toEqual("Event type is not a recurring event");
+      expect(await bookingsRepositoryFixture.getByRecurringBookingUid(recurringEventId)).toHaveLength(0);
+    });
+
+    it("should not create recurring bookings whose occurrences belong to different series", async () => {
+      const recurringEventIds = [1, 2, 3, 4].map(
+        (index) => `mixed-recurring-event-id-${index}-${randomString()}`
+      );
+      const body = buildRecurringBookingBody({
+        bookingEventTypeId: recEventTypeId,
+        startDates: ["2040-08-06", "2040-08-13", "2040-08-20", "2040-08-27"],
+        recurringEventIds,
+      });
+
+      await request(app.getHttpServer()).post("/v2/bookings/recurring").send(body).expect(400);
+
+      for (const recurringEventId of recurringEventIds) {
+        expect(await bookingsRepositoryFixture.getByRecurringBookingUid(recurringEventId)).toHaveLength(0);
+      }
     });
 
     describe("event type booking requires authentication", () => {

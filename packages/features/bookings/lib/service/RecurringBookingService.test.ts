@@ -68,7 +68,7 @@ describe("handleNewRecurringBooking", () => {
 
           const recurrence = getRecurrence({
             type: "weekly",
-            numberOfOccurrences: 3,
+            numberOfOccurrences: 4,
           });
           const plus1DateString = getDate({ dateIncrement: 1 }).dateString;
           await createBookingScenario(
@@ -122,7 +122,7 @@ describe("handleNewRecurringBooking", () => {
             },
           });
 
-          const recurringCountInRequest = 2;
+          const recurringCountInRequest = 4;
           const mockBookingData = getMockRequestDataForBooking({
             data: {
               eventTypeId: 1,
@@ -146,8 +146,8 @@ describe("handleNewRecurringBooking", () => {
             .map((mockBookingData, index) => {
               return {
                 ...mockBookingData,
-                start: getPlusDayDate(mockBookingData.start, index).toISOString(),
-                end: getPlusDayDate(mockBookingData.end, index).toISOString(),
+                start: getPlusDayDate(mockBookingData.start, index * 7).toISOString(),
+                end: getPlusDayDate(mockBookingData.end, index * 7).toISOString(),
               };
             });
 

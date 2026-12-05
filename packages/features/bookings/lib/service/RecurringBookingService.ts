@@ -2,6 +2,8 @@ import type { CreateBookingMeta, CreateRecurringBookingData } from "@calcom/feat
 import type { BookingResponse } from "@calcom/features/bookings/types";
 import { type CreationSource, SchedulingType } from "@calcom/prisma/enums";
 import type { AppsStatus } from "@calcom/types/Calendar";
+import { getEventType } from "../handleNewBooking/getEventType";
+import { validateRecurringBookingData } from "../handleNewBooking/validateRecurringBookingData";
 import type { IBookingService } from "../interfaces/IBookingService";
 import type { RegularBookingService } from "./RegularBookingService";
 export type BookingHandlerInput = {
@@ -22,6 +24,13 @@ export const handleNewRecurringBooking = async function (
 ): Promise<BookingResponse[]> {
   const data = input.bookingData;
   const { regularBookingService } = deps;
+
+  const eventType = await getEventType({
+    eventTypeId: data[0]?.eventTypeId,
+    eventTypeSlug: data[0]?.eventTypeSlug,
+  });
+  validateRecurringBookingData({ bookings: data, recurringEvent: eventType.recurringEvent });
+
   const createdBookings: BookingResponse[] = [];
   const allRecurringDates: { start: string; end: string | undefined }[] = data.map((booking) => {
     return { start: booking.start, end: booking.end };

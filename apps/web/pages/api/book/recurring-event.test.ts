@@ -19,6 +19,7 @@ import {
 } from "@calcom/testing/lib/bookingScenario/expects";
 import { getMockRequestDataForBooking } from "@calcom/testing/lib/bookingScenario/getMockRequestDataForBooking";
 import { setupAndTeardown } from "@calcom/testing/lib/bookingScenario/setupAndTeardown";
+import prismock from "@calcom/testing/lib/__mocks__/prisma";
 
 import { v4 as uuidv4 } from "uuid";
 import { describe, expect } from "vitest";
@@ -72,7 +73,7 @@ describe("handleNewBooking", () => {
 
           const recurrence = getRecurrence({
             type: "weekly",
-            numberOfOccurrences: 3,
+            numberOfOccurrences: 4,
           });
           const plus1DateString = getDate({ dateIncrement: 1 }).dateString;
           await createBookingScenario(
@@ -126,7 +127,7 @@ describe("handleNewBooking", () => {
             },
           });
 
-          const recurringCountInRequest = 2;
+          const recurringCountInRequest = 4;
           const mockBookingData = getMockRequestDataForBooking({
             data: {
               eventTypeId: 1,
@@ -150,8 +151,8 @@ describe("handleNewBooking", () => {
               .map((mockBookingData, index) => {
                 return {
                   ...mockBookingData,
-                  start: getPlusDayDate(mockBookingData.start, index).toISOString(),
-                  end: getPlusDayDate(mockBookingData.end, index).toISOString(),
+                  start: getPlusDayDate(mockBookingData.start, index * 7).toISOString(),
+                  end: getPlusDayDate(mockBookingData.end, index * 7).toISOString(),
                 };
               }),
           });
@@ -278,10 +279,10 @@ describe("handleNewBooking", () => {
 
           const recurrence = getRecurrence({
             type: "weekly",
-            numberOfOccurrences: 3,
+            numberOfOccurrences: 4,
           });
           const plus1DateString = getDate({ dateIncrement: 1 }).dateString;
-          const plus2DateString = getDate({ dateIncrement: 2 }).dateString;
+          const plus8DateString = getDate({ dateIncrement: 8 }).dateString;
           await createBookingScenario(
             getScenarioData({
               webhooks: [
@@ -317,8 +318,8 @@ describe("handleNewBooking", () => {
                   eventTypeId: 1,
                   userId: organizer.id,
                   status: BookingStatus.ACCEPTED,
-                  startTime: `${plus2DateString}T04:00:00.000Z`,
-                  endTime: `${plus2DateString}T04:30:00.000Z`,
+                  startTime: `${plus8DateString}T04:00:00.000Z`,
+                  endTime: `${plus8DateString}T04:30:00.000Z`,
                 },
               ],
               organizer,
@@ -342,7 +343,7 @@ describe("handleNewBooking", () => {
             },
           });
 
-          const recurringCountInRequest = 2;
+          const recurringCountInRequest = 4;
           const mockBookingData = getMockRequestDataForBooking({
             data: {
               eventTypeId: 1,
@@ -366,8 +367,8 @@ describe("handleNewBooking", () => {
               .map((mockBookingData, index) => {
                 return {
                   ...mockBookingData,
-                  start: getPlusDayDate(mockBookingData.start, index).toISOString(),
-                  end: getPlusDayDate(mockBookingData.end, index).toISOString(),
+                  start: getPlusDayDate(mockBookingData.start, index * 7).toISOString(),
+                  end: getPlusDayDate(mockBookingData.end, index * 7).toISOString(),
                 };
               }),
           });
@@ -410,10 +411,10 @@ describe("handleNewBooking", () => {
 
           const recurrence = getRecurrence({
             type: "weekly",
-            numberOfOccurrences: 3,
+            numberOfOccurrences: 4,
           });
           const plus1DateString = getDate({ dateIncrement: 1 }).dateString;
-          const plus3DateString = getDate({ dateIncrement: 3 }).dateString;
+          const plus15DateString = getDate({ dateIncrement: 15 }).dateString;
           await createBookingScenario(
             getScenarioData({
               webhooks: [
@@ -449,8 +450,8 @@ describe("handleNewBooking", () => {
                   eventTypeId: 1,
                   userId: organizer.id,
                   status: BookingStatus.ACCEPTED,
-                  startTime: `${plus3DateString}T04:00:00.000Z`,
-                  endTime: `${plus3DateString}T04:30:00.000Z`,
+                  startTime: `${plus15DateString}T04:00:00.000Z`,
+                  endTime: `${plus15DateString}T04:30:00.000Z`,
                 },
               ],
               organizer,
@@ -497,8 +498,8 @@ describe("handleNewBooking", () => {
               .map((mockBookingData, index) => {
                 return {
                   ...mockBookingData,
-                  start: getPlusDayDate(mockBookingData.start, index).toISOString(),
-                  end: getPlusDayDate(mockBookingData.end, index).toISOString(),
+                  start: getPlusDayDate(mockBookingData.start, index * 7).toISOString(),
+                  end: getPlusDayDate(mockBookingData.end, index * 7).toISOString(),
                 };
               }),
           });
@@ -626,10 +627,10 @@ describe("handleNewBooking", () => {
 
           const recurrence = getRecurrence({
             type: "weekly",
-            numberOfOccurrences: 3,
+            numberOfOccurrences: 4,
           });
           const plus1DateString = getDate({ dateIncrement: 1 }).dateString;
-          const plus4DateString = getDate({ dateIncrement: 4 }).dateString;
+          const plus22DateString = getDate({ dateIncrement: 22 }).dateString;
           await createBookingScenario(
             getScenarioData({
               webhooks: [
@@ -665,8 +666,8 @@ describe("handleNewBooking", () => {
                   eventTypeId: 1,
                   userId: organizer.id,
                   status: BookingStatus.ACCEPTED,
-                  startTime: `${plus4DateString}T04:00:00.000Z`,
-                  endTime: `${plus4DateString}T04:30:00.000Z`,
+                  startTime: `${plus22DateString}T04:00:00.000Z`,
+                  endTime: `${plus22DateString}T04:30:00.000Z`,
                 },
               ],
               organizer,
@@ -713,8 +714,8 @@ describe("handleNewBooking", () => {
               .map((mockBookingData, index) => {
                 return {
                   ...mockBookingData,
-                  start: getPlusDayDate(mockBookingData.start, index).toISOString(),
-                  end: getPlusDayDate(mockBookingData.end, index).toISOString(),
+                  start: getPlusDayDate(mockBookingData.start, index * 7).toISOString(),
+                  end: getPlusDayDate(mockBookingData.end, index * 7).toISOString(),
                 };
               }),
           });
@@ -810,6 +811,78 @@ describe("handleNewBooking", () => {
         timeout
       );
     });
+    describe("Non-recurring event type:", () => {
+      test(
+        "should reject a batch for an event type without a recurring configuration and create no bookings",
+        async () => {
+          const handleRecurringEventBooking = (await import("@calcom/web/pages/api/book/recurring-event"))
+            .handleRecurringEventBooking;
+          const booker = getBooker({
+            email: "booker@example.com",
+            name: "Booker",
+          });
+
+          const organizer = getOrganizer({
+            name: "Organizer",
+            email: "organizer@example.com",
+            id: 101,
+            schedules: [TestData.schedules.IstWorkHours],
+          });
+
+          await createBookingScenario(
+            getScenarioData({
+              eventTypes: [
+                {
+                  id: 2,
+                  slotInterval: 30,
+                  length: 30,
+                  recurringEvent: null,
+                  users: [
+                    {
+                      id: 101,
+                    },
+                  ],
+                },
+              ],
+              organizer,
+            })
+          );
+
+          const plus1DateString = getDate({ dateIncrement: 1 }).dateString;
+          const mockBookingData = getMockRequestDataForBooking({
+            data: {
+              eventTypeId: 2,
+              start: `${plus1DateString}T04:00:00.000Z`,
+              end: `${plus1DateString}T04:30:00.000Z`,
+              recurringEventId: uuidv4(),
+              recurringCount: 2,
+              responses: {
+                email: booker.email,
+                name: booker.name,
+                location: { optionValue: "", value: "integrations:daily" },
+              },
+            },
+          });
+
+          const { req } = createMockNextJsRequest({
+            method: "POST",
+            body: [0, 1].map((index) => ({
+              ...mockBookingData,
+              start: getPlusDayDate(mockBookingData.start, index * 7).toISOString(),
+              end: getPlusDayDate(mockBookingData.end, index * 7).toISOString(),
+            })),
+          });
+
+          await expect(handleRecurringEventBooking(req)).rejects.toMatchObject({
+            statusCode: 400,
+            message: "Event type is not a recurring event",
+          });
+          expect(await prismock.booking.findMany()).toHaveLength(0);
+        },
+        timeout
+      );
+    });
+
     describe("Round robin event type:", () => {
       test.skip("should when when a fixed host is not available on the second slot", async () => {
         const handleRecurringEventBooking = (await import("@calcom/web/pages/api/book/recurring-event"))
@@ -869,10 +942,10 @@ describe("handleNewBooking", () => {
 
         const recurrence = getRecurrence({
           type: "weekly",
-          numberOfOccurrences: 3,
+          numberOfOccurrences: 4,
         });
         const plus1DateString = getDate({ dateIncrement: 1 }).dateString;
-        const plus2DateString = getDate({ dateIncrement: 2 }).dateString;
+        const plus8DateString = getDate({ dateIncrement: 8 }).dateString;
 
         await createBookingScenario(
           getScenarioData({
@@ -919,8 +992,8 @@ describe("handleNewBooking", () => {
                 ],
                 eventTypeId: 1,
                 status: "ACCEPTED",
-                startTime: `${plus2DateString}T04:00:00.000Z`,
-                endTime: `${plus2DateString}T04:30:00.000Z`,
+                startTime: `${plus8DateString}T04:00:00.000Z`,
+                endTime: `${plus8DateString}T04:30:00.000Z`,
               },
             ],
             organizer,
@@ -970,8 +1043,8 @@ describe("handleNewBooking", () => {
               return {
                 ...mockBookingData,
                 schedulingType: SchedulingType.ROUND_ROBIN,
-                start: getPlusDayDate(mockBookingData.start, index).toISOString(),
-                end: getPlusDayDate(mockBookingData.end, index).toISOString(),
+                start: getPlusDayDate(mockBookingData.start, index * 7).toISOString(),
+                end: getPlusDayDate(mockBookingData.end, index * 7).toISOString(),
               };
             }),
         });
@@ -1042,7 +1115,7 @@ describe("handleNewBooking", () => {
 
         const recurrence = getRecurrence({
           type: "weekly",
-          numberOfOccurrences: 3,
+          numberOfOccurrences: 4,
         });
         const plus1DateString = getDate({ dateIncrement: 1 }).dateString;
         await createBookingScenario(
@@ -1139,8 +1212,8 @@ describe("handleNewBooking", () => {
               return {
                 ...mockBookingData,
                 schedulingType: SchedulingType.ROUND_ROBIN,
-                start: getPlusDayDate(mockBookingData.start, index).toISOString(),
-                end: getPlusDayDate(mockBookingData.end, index).toISOString(),
+                start: getPlusDayDate(mockBookingData.start, index * 7).toISOString(),
+                end: getPlusDayDate(mockBookingData.end, index * 7).toISOString(),
               };
             }),
         });
@@ -1153,8 +1226,8 @@ describe("handleNewBooking", () => {
               return {
                 ...mockBookingData,
                 schedulingType: SchedulingType.ROUND_ROBIN,
-                start: getPlusDayDate(mockBookingData.start, index).toISOString(),
-                end: getPlusDayDate(mockBookingData.end, index).toISOString(),
+                start: getPlusDayDate(mockBookingData.start, index * 7).toISOString(),
+                end: getPlusDayDate(mockBookingData.end, index * 7).toISOString(),
               };
             }),
         });
@@ -1234,10 +1307,10 @@ describe("handleNewBooking", () => {
 
         const recurrence = getRecurrence({
           type: "weekly",
-          numberOfOccurrences: 3,
+          numberOfOccurrences: 4,
         });
         const plus1DateString = getDate({ dateIncrement: 1 }).dateString;
-        const plus2DateString = getDate({ dateIncrement: 2 }).dateString;
+        const plus8DateString = getDate({ dateIncrement: 8 }).dateString;
 
         await createBookingScenario(
           getScenarioData({
@@ -1283,8 +1356,8 @@ describe("handleNewBooking", () => {
                 ],
                 eventTypeId: 1,
                 status: "ACCEPTED",
-                startTime: `${plus2DateString}T04:00:00.000Z`,
-                endTime: `${plus2DateString}T04:30:00.000Z`,
+                startTime: `${plus8DateString}T04:00:00.000Z`,
+                endTime: `${plus8DateString}T04:30:00.000Z`,
               },
               {
                 userId: 101,
@@ -1295,8 +1368,8 @@ describe("handleNewBooking", () => {
                 ],
                 eventTypeId: 1,
                 status: "ACCEPTED",
-                startTime: `${plus2DateString}T07:00:00.000Z`,
-                endTime: `${plus2DateString}T07:30:00.000Z`,
+                startTime: `${plus8DateString}T07:00:00.000Z`,
+                endTime: `${plus8DateString}T07:30:00.000Z`,
               },
             ],
             organizer,
@@ -1360,8 +1433,8 @@ describe("handleNewBooking", () => {
               return {
                 ...mockBookingData,
                 schedulingType: SchedulingType.ROUND_ROBIN,
-                start: getPlusDayDate(mockBookingData.start, index).toISOString(),
-                end: getPlusDayDate(mockBookingData.end, index).toISOString(),
+                start: getPlusDayDate(mockBookingData.start, index * 7).toISOString(),
+                end: getPlusDayDate(mockBookingData.end, index * 7).toISOString(),
               };
             }),
         });
@@ -1374,8 +1447,8 @@ describe("handleNewBooking", () => {
               return {
                 ...mockBookingData,
                 schedulingType: SchedulingType.ROUND_ROBIN,
-                start: getPlusDayDate(mockBookingData.start, index).toISOString(),
-                end: getPlusDayDate(mockBookingData.end, index).toISOString(),
+                start: getPlusDayDate(mockBookingData.start, index * 7).toISOString(),
+                end: getPlusDayDate(mockBookingData.end, index * 7).toISOString(),
               };
             }),
         });
